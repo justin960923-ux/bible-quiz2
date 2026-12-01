@@ -1,0 +1,785 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>經文打字背誦大師 - Bible Verse Typing Master</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+TC:wght@400;500;700;900&family=Inter:wght@400;600;700&display=swap" rel="stylesheet">
+    <style>
+        body {
+            font-family: 'Inter', 'Noto Sans TC', sans-serif;
+            background-color: #faf9f6; /* 柔和米白底色 */
+        }
+        .fade-in {
+            animation: fadeIn 0.25s ease-out forwards;
+        }
+        @keyframes fadeIn {
+            from { opacity: 0; transform: translateY(6px); }
+            to { opacity: 1; transform: translateY(0); }
+        }
+        /* 自訂滾動條 */
+        ::-webkit-scrollbar {
+            width: 6px;
+            height: 6px;
+        }
+        ::-webkit-scrollbar-thumb {
+            background: #cbd5e1;
+            border-radius: 9999px;
+        }
+    </style>
+</head>
+<body class="text-slate-800 min-h-screen flex flex-col selection:bg-indigo-600 selection:text-white">
+
+    <!-- 頂部導覽列 -->
+    <header class="bg-indigo-950 text-white shadow-md sticky top-0 z-40">
+        <div class="max-w-4xl mx-auto px-4 h-16 flex items-center justify-between">
+            <div class="flex items-center space-x-3">
+                <div class="w-10 h-10 rounded-xl bg-indigo-600 flex items-center justify-center text-white text-lg shadow-inner">
+                    <i class="fa-solid fa-keyboard"></i>
+                </div>
+                <div>
+                    <h1 class="font-bold text-base sm:text-lg tracking-tight leading-tight">經文打字背誦大師</h1>
+                    <p class="text-[11px] text-indigo-300">看出處默寫 • 智慧逐字批改</p>
+                </div>
+            </div>
+
+            <div class="flex items-center space-x-2">
+                <button onclick="openStatsModal()" class="px-3 py-2 rounded-xl bg-indigo-900/80 hover:bg-indigo-800 text-xs sm:text-sm font-medium transition flex items-center space-x-1.5 border border-indigo-700/60">
+                    <i class="fa-solid fa-chart-pie text-amber-400"></i>
+                    <span>學習進度</span>
+                </button>
+                <button onclick="openResetModal()" title="重置學習紀錄" class="p-2.5 rounded-xl bg-indigo-900/80 hover:bg-rose-600 text-indigo-200 hover:text-white text-xs sm:text-sm transition border border-indigo-700/60">
+                    <i class="fa-solid fa-rotate-left"></i>
+                </button>
+            </div>
+        </div>
+    </header>
+
+    <!-- 提示訊息框 (Toast) -->
+    <div id="toast" class="fixed bottom-5 left-1/2 -translate-x-1/2 z-50 transform translate-y-20 opacity-0 transition-all duration-300 bg-slate-900 text-white px-5 py-3 rounded-2xl shadow-xl flex items-center space-x-2.5 text-sm font-medium pointer-events-none">
+        <i id="toast-icon" class="fa-solid fa-circle-info text-indigo-400"></i>
+        <span id="toast-text">提示訊息</span>
+    </div>
+
+    <!-- 主內容區 -->
+    <main class="flex-grow max-w-4xl w-full mx-auto px-4 py-5 sm:py-8 space-y-5">
+
+        <!-- 範圍篩選與狀態列 -->
+        <section class="bg-white rounded-2xl p-4 shadow-sm border border-stone-200/80 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+            <div class="flex items-center space-x-2.5 flex-grow">
+                <label for="scope-select" class="text-xs font-bold text-slate-500 whitespace-nowrap">
+                    <i class="fa-solid fa-filter text-indigo-600 mr-1"></i>練習範圍：
+                </label>
+                <select id="scope-select" onchange="onScopeChange()" class="w-full sm:w-auto flex-grow bg-stone-50 border border-stone-300 text-slate-800 text-sm font-semibold rounded-xl px-3.5 py-2.5 outline-none focus:ring-2 focus:ring-indigo-500 transition">
+                    <option value="all">全部範圍 (W1–W10，共 50 句)</option>
+                    <option value="weak">🔥 錯題與不熟加強模式</option>
+                    <option value="1">第 1 週 (W1：01–05)</option>
+                    <option value="2">第 2 週 (W2：06–10)</option>
+                    <option value="3">第 3 週 (W3：11–15)</option>
+                    <option value="4">第 4 週 (W4：16–20)</option>
+                    <option value="5">第 5 週 (W5：21–25)</option>
+                    <option value="6">第 6 週 (W6：26–30)</option>
+                    <option value="7">第 7 週 (W7：31–35)</option>
+                    <option value="8">第 8 週 (W8：36–40)</option>
+                    <option value="9">第 9 週 (W9：41–45)</option>
+                    <option value="10">第 10 週 (W10：46–50)</option>
+                </select>
+            </div>
+
+            <!-- 即時熟練度摘要 -->
+            <div class="flex items-center justify-between sm:justify-end space-x-4 text-xs font-semibold pt-2 sm:pt-0 border-t sm:border-t-0 border-stone-100">
+                <div class="flex items-center space-x-1.5 text-emerald-700 bg-emerald-50 px-3 py-1.5 rounded-xl">
+                    <i class="fa-solid fa-check-double"></i>
+                    <span>全對熟練：<strong id="mastered-count">0</strong> / 50</span>
+                </div>
+                <div class="flex items-center space-x-1.5 text-amber-700 bg-amber-50 px-3 py-1.5 rounded-xl">
+                    <i class="fa-solid fa-triangle-exclamation"></i>
+                    <span>待加強：<strong id="weak-count">0</strong> 句</span>
+                </div>
+            </div>
+        </section>
+
+        <!-- 主測驗卡片 -->
+        <section class="bg-white rounded-3xl p-5 sm:p-8 shadow-sm border border-stone-200/90 space-y-6">
+            
+            <!-- 題目標頭：週次 + 經文出處 -->
+            <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-5 border-b border-stone-100">
+                <div>
+                    <div class="flex items-center space-x-2 mb-2">
+                        <span id="verse-week-badge" class="px-2.5 py-1 rounded-lg text-xs font-extrabold bg-indigo-600 text-white tracking-wide">W1</span>
+                        <span id="verse-id-badge" class="px-2.5 py-1 rounded-lg text-xs font-bold bg-stone-100 text-slate-600">#01</span>
+                        <span id="verse-mastery-badge" class="px-2.5 py-1 rounded-lg text-xs font-bold bg-stone-100 text-slate-500">尚未練習</span>
+                    </div>
+                    <h2 id="verse-ref-display" class="text-2xl sm:text-4xl font-black text-indigo-950 tracking-tight">
+                        羅馬書 5:8
+                    </h2>
+                </div>
+
+                <!-- 輔助功能按鈕 -->
+                <div class="flex items-center space-x-2 self-start sm:self-center">
+                    <button id="btn-hint" onclick="toggleHint()" class="px-3.5 py-2.5 rounded-xl bg-amber-50 hover:bg-amber-100 text-amber-800 border border-amber-200 text-xs sm:text-sm font-bold transition flex items-center space-x-1.5 active:scale-95">
+                        <i class="fa-solid fa-lightbulb text-amber-500"></i>
+                        <span id="btn-hint-text">顯示首字提示</span>
+                    </button>
+                    <button onclick="skipAndReveal()" class="px-3.5 py-2.5 rounded-xl bg-stone-100 hover:bg-stone-200 text-slate-700 text-xs sm:text-sm font-bold transition flex items-center space-x-1.5 active:scale-95">
+                        <i class="fa-solid fa-eye"></i>
+                        <span>跳過 / 看解答</span>
+                    </button>
+                </div>
+            </div>
+
+            <!-- 首字提示顯示區 -->
+            <div id="hint-box" class="hidden bg-amber-50/80 border border-amber-200 rounded-2xl p-4 flex items-center justify-between fade-in">
+                <div class="flex items-center space-x-2.5">
+                    <span class="w-7 h-7 rounded-lg bg-amber-400 text-white flex items-center justify-center text-xs font-bold">
+                        <i class="fa-solid fa-wand-magic-sparkles"></i>
+                    </span>
+                    <div>
+                        <p class="text-[11px] font-bold text-amber-700 uppercase">經文開頭提示</p>
+                        <p id="hint-text" class="text-base sm:text-lg font-bold text-amber-950 tracking-wider">「唯有基督……」</p>
+                    </div>
+                </div>
+                <button onclick="expandHint()" id="btn-more-hint" class="text-xs font-bold text-amber-700 hover:text-amber-900 underline px-2 py-1">
+                    再多看 4 字
+                </button>
+            </div>
+
+            <!-- 使用者打字輸入區 -->
+            <div class="space-y-2.5">
+                <div class="flex items-center justify-between">
+                    <label for="user-input" class="text-xs sm:text-sm font-bold text-slate-600">
+                        請默寫經文內容（系統會自動忽略標點符號與空格）：
+                    </label>
+                    <span id="char-counter" class="text-xs font-semibold text-slate-400">已輸入 0 字</span>
+                </div>
+                <textarea 
+                    id="user-input" 
+                    rows="4" 
+                    placeholder="請在此輸入經文內容（支援手機語音或手寫輸入，標點符號可省略）..."
+                    oninput="updateCharCount()"
+                    onkeydown="handleTextareaKeydown(event)"
+                    class="w-full rounded-2xl border-2 border-stone-200 focus:border-indigo-500 focus:ring-4 focus:ring-indigo-500/10 bg-stone-50/50 focus:bg-white p-4 text-base sm:text-lg leading-relaxed text-slate-900 placeholder:text-slate-400 outline-none transition resize-y"
+                ></textarea>
+                <div class="flex items-center justify-between text-[11px] text-slate-400">
+                    <span>提示：系統僅比對純中文字，不必擔心全形頓號「、」或句號「。」</span>
+                    <span class="hidden sm:inline">快捷鍵：<kbd class="px-1.5 py-0.5 bg-stone-100 border border-stone-300 rounded text-slate-600">Ctrl</kbd> + <kbd class="px-1.5 py-0.5 bg-stone-100 border border-stone-300 rounded text-slate-600">Enter</kbd> 送出批改</span>
+                </div>
+            </div>
+
+            <!-- 主要操作按鈕列 (大按鈕方便手機點擊) -->
+            <div id="action-buttons" class="grid grid-cols-1 sm:grid-cols-2 gap-3 pt-1">
+                <button id="btn-submit" onclick="submitAnswer()" class="sm:col-span-2 w-full bg-indigo-600 hover:bg-indigo-700 active:scale-[0.99] text-white font-bold text-base sm:text-lg py-4 px-6 rounded-2xl shadow-lg shadow-indigo-600/20 transition flex items-center justify-center space-x-2">
+                    <i class="fa-solid fa-spell-check"></i>
+                    <span>送出批改</span>
+                </button>
+            </div>
+
+            <!-- ================= 批改結果與逐字比對報告 ================= -->
+            <div id="result-panel" class="hidden pt-4 border-t-2 border-dashed border-stone-200 space-y-5 fade-in">
+                
+                <!-- 成績橫幅 -->
+                <div id="result-banner" class="p-4 sm:p-5 rounded-2xl border flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                    <div class="flex items-center space-x-3">
+                        <div id="result-icon" class="w-11 h-11 rounded-2xl flex items-center justify-center text-xl shrink-0">
+                            <i class="fa-solid fa-trophy"></i>
+                        </div>
+                        <div>
+                            <h3 id="result-title" class="font-extrabold text-lg">太棒了！一字不漏完全正確！</h3>
+                            <p id="result-subtitle" class="text-xs sm:text-sm opacity-90">已記錄為熟練經文，繼續保持！</p>
+                        </div>
+                    </div>
+                    <div class="flex items-center space-x-2 self-end sm:self-center">
+                        <div class="text-right">
+                            <span class="text-[11px] uppercase font-bold opacity-75 block">字數準確率</span>
+                            <span id="result-accuracy" class="text-2xl sm:text-3xl font-black">100%</span>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- 逐字批改視覺化對照 (僅在有錯字或跳過時顯示詳細 Diff) -->
+                <div id="diff-container" class="bg-stone-50 border border-stone-200 rounded-2xl p-4 sm:p-5 space-y-3">
+                    <div class="flex flex-wrap items-center justify-between gap-2 pb-2 border-b border-stone-200/80">
+                        <span class="text-xs font-extrabold text-slate-700 flex items-center">
+                            <i class="fa-solid fa-magnifying-glass-chart text-indigo-600 mr-1.5"></i>逐字比對批改結果
+                        </span>
+                        <!-- 圖例說明 -->
+                        <div class="flex flex-wrap items-center gap-2 text-[11px] font-bold">
+                            <span class="inline-flex items-center px-2 py-0.5 rounded bg-emerald-100 text-emerald-800">綠色：答對</span>
+                            <span class="inline-flex items-center px-2 py-0.5 rounded bg-rose-100 text-rose-700 line-through">紅色刪除線：錯字/多字</span>
+                            <span class="inline-flex items-center px-2 py-0.5 rounded bg-amber-200 text-amber-900">黃底框：漏掉的字</span>
+                        </div>
+                    </div>
+                    <div id="diff-output" class="text-lg sm:text-xl leading-loose tracking-wide font-medium break-all">
+                        <!-- 動態產生逐字比對結果 -->
+                    </div>
+                </div>
+
+                <!-- 完整標準經文（含原標點） -->
+                <div class="bg-indigo-50/60 border border-indigo-100 rounded-2xl p-4 sm:p-5 space-y-1.5">
+                    <div class="flex items-center justify-between">
+                        <span class="text-xs font-extrabold text-indigo-800">
+                            <i class="fa-solid fa-book-bible mr-1.5"></i>和合本標準經文（含原標點）
+                        </span>
+                        <span id="standard-ref" class="text-xs font-bold text-indigo-600">羅馬書 5:8</span>
+                    </div>
+                    <p id="standard-verse-text" class="text-base sm:text-lg font-bold text-slate-900 leading-relaxed">
+                        唯有基督在我們還作罪人的時候為我們死、神的愛就在此向我們顯明了。
+                    </p>
+                </div>
+
+                <!-- 批改後的下一步按鈕 -->
+                <div class="grid grid-cols-2 gap-3 pt-1">
+                    <button onclick="retryCurrentVerse()" class="w-full bg-white hover:bg-stone-100 text-slate-700 border-2 border-stone-200 font-bold py-3.5 px-4 rounded-2xl transition flex items-center justify-center space-x-2 active:scale-95">
+                        <i class="fa-solid fa-arrow-rotate-right"></i>
+                        <span>重新默寫這題</span>
+                    </button>
+                    <button onclick="loadNextQuestion()" class="w-full bg-indigo-600 hover:bg-indigo-700 text-white font-bold py-3.5 px-4 rounded-2xl shadow-md shadow-indigo-600/20 transition flex items-center justify-center space-x-2 active:scale-95">
+                        <span>下一題</span>
+                        <i class="fa-solid fa-arrow-right"></i>
+                    </button>
+                </div>
+
+            </div>
+        </section>
+
+    </main>
+
+    <!-- 學習進度總覽 Modal -->
+    <div id="stats-modal" class="fixed inset-0 z-50 bg-slate-900/60 backdrop-blur-sm hidden flex items-center justify-center p-4">
+        <div class="bg-white rounded-3xl max-w-2xl w-full p-5 sm:p-7 shadow-2xl border border-stone-200 max-h-[88vh] flex flex-col fade-in">
+            <div class="flex items-center justify-between pb-4 border-b border-stone-100">
+                <div>
+                    <h3 class="font-black text-lg sm:text-xl text-slate-900">50 句經文打字熟練度總表</h3>
+                    <p class="text-xs text-slate-500">點擊任意經文可直接跳轉進行單題特訓</p>
+                </div>
+                <button onclick="closeStatsModal()" class="w-9 h-9 rounded-xl bg-stone-100 hover:bg-stone-200 text-slate-600 flex items-center justify-center">
+                    <i class="fa-solid fa-xmark"></i>
+                </button>
+            </div>
+
+            <div id="stats-list" class="overflow-y-auto py-4 space-y-2.5 pr-1 flex-grow">
+                <!-- 由 JS 動態生成 50 句狀態 -->
+            </div>
+
+            <div class="pt-4 border-t border-stone-100 flex justify-end">
+                <button onclick="closeStatsModal()" class="bg-slate-900 hover:bg-slate-800 text-white font-bold px-5 py-2.5 rounded-xl text-sm transition">
+                    關閉視窗
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <!-- 重置確認 Modal (取代原生 confirm) -->
+    <div id="reset-modal" class="fixed inset-0 z-50 bg-slate-900/60 backdrop-blur-sm hidden flex items-center justify-center p-4">
+        <div class="bg-white rounded-3xl max-w-sm w-full p-6 shadow-2xl border border-stone-200 text-center space-y-4 fade-in">
+            <div class="w-12 h-12 rounded-2xl bg-rose-100 text-rose-600 flex items-center justify-center text-xl mx-auto">
+                <i class="fa-solid fa-triangle-exclamation"></i>
+            </div>
+            <div>
+                <h3 class="font-extrabold text-lg text-slate-900">確定要重置所有學習紀錄嗎？</h3>
+                <p class="text-xs sm:text-sm text-slate-500 mt-1">這將會清空目前 50 句經文的打字準確率與錯題紀錄，且無法復原。</p>
+            </div>
+            <div class="grid grid-cols-2 gap-3 pt-2">
+                <button onclick="closeResetModal()" class="py-2.5 px-4 rounded-xl bg-stone-100 hover:bg-stone-200 text-slate-700 font-bold text-sm transition">
+                    取消
+                </button>
+                <button onclick="confirmResetProgress()" class="py-2.5 px-4 rounded-xl bg-rose-600 hover:bg-rose-700 text-white font-bold text-sm transition">
+                    確定清空
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <!-- 頁尾 -->
+    <footer class="mt-auto py-5 text-center text-xs text-slate-400">
+        <p>經文打字背誦大師 (Bible Verse Typing Master) • 專為深度背誦與比賽衝刺設計</p>
+    </footer>
+
+    <script>
+        // ================= 1. 完整 50 句和合本聖經經文資料 (W1 - W10) =================
+        const VERSES = [
+            // W1
+            { id: 1, week: 1, ref: "羅馬書 5:8", text: "唯有基督在我們還作罪人的時候為我們死、神的愛就在此向我們顯明了。" },
+            { id: 2, week: 1, ref: "以弗所書 2:8-9", text: "你們得救是本乎恩、也因着信、這並不是出於自己、乃是神所賜的。也不是出於行為、免得有人自誇。" },
+            { id: 3, week: 1, ref: "詩篇 27:1", text: "耶和華是我的亮光、是我的拯救、我還怕誰呢。耶和華是我性命的保障、我還懼誰呢。" },
+            { id: 4, week: 1, ref: "詩篇 37:5", text: "當將你的事交託耶和華、並倚靠他、他就必成全。" },
+            { id: 5, week: 1, ref: "箴言 16:3", text: "你所作的、要交託耶和華、你所謀的、就必成立。" },
+            // W2
+            { id: 6, week: 2, ref: "詩篇 46:10", text: "你們要休息、要知道我是神。我必在外邦中被尊崇、在遍地上也被尊崇。" },
+            { id: 7, week: 2, ref: "詩篇 56:4", text: "我倚靠神、我要讚美他的話。我倚靠神、必不懼怕。血氣之輩能把我怎麼樣呢。" },
+            { id: 8, week: 2, ref: "詩篇 1:2", text: "惟喜愛耶和華的律法、晝夜思想、這人便為有福。" },
+            { id: 9, week: 2, ref: "詩篇 37:3-4", text: "你當倚靠耶和華而行善、住在地上、以他的信實為糧。又要以耶和華為樂。他就將你心裏所求的賜給你。" },
+            { id: 10, week: 2, ref: "詩篇 34:8", text: "你們要嘗嘗主恩的滋味、便知道他是美善。投靠他的人有福了。" },
+            // W3
+            { id: 11, week: 3, ref: "詩篇 46:1", text: "神是我們的避難所、是我們的力量、是我們在患難中隨時的幫助。" },
+            { id: 12, week: 3, ref: "詩篇 51:10", text: "神阿、求你為我造清潔的心、使我裏面重新有正直的靈。" },
+            { id: 13, week: 3, ref: "使徒行傳 4:12", text: "除他以外、別無拯救。因為在天下人間、沒有賜下別的名、我們可以靠着得救。" },
+            { id: 14, week: 3, ref: "馬太福音 5:16", text: "你們的光也當這樣照在人前、叫他們看見你們的好行為、便將榮耀歸給你們在天上的父。" },
+            { id: 15, week: 3, ref: "馬太福音 6:33", text: "你們要先求他的國、和他的義。這些東西都要加給你們了。" },
+            // W4
+            { id: 16, week: 4, ref: "路加福音 1:37", text: "因為出於神的話、沒有一句不帶能力的。" },
+            { id: 17, week: 4, ref: "路加福音 6:31", text: "你們願意人怎樣待你們、你們也要怎樣待人。" },
+            { id: 18, week: 4, ref: "約翰福音 8:12", text: "耶穌又對眾人說、我是世界的光。跟從我的、就不在黑暗裏走、必要得着生命的光。" },
+            { id: 19, week: 4, ref: "約翰福音 8:32", text: "你們必曉得真理、真理必叫你們得以自由。" },
+            { id: 20, week: 4, ref: "約翰福音 13:34", text: "我賜給你們一條新命令、乃是叫你們彼此相愛。我怎樣愛你們、你們也要怎樣相愛。" },
+            // W5
+            { id: 21, week: 5, ref: "約翰福音 14:6", text: "耶穌說、我就是道路、真理、生命。若不藉着我、沒有人能到父那裏去。" },
+            { id: 22, week: 5, ref: "約翰福音 14:27", text: "我留下平安給你們、我將我的平安賜給你們。我所賜的、不像世人所賜的。你們心裏不要憂愁、也不要膽怯。" },
+            { id: 23, week: 5, ref: "哥林多後書 4:8", text: "我們四面受敵、卻不被困住。心裏作難、卻不至失望。" },
+            { id: 24, week: 5, ref: "哥林多後書 4:9", text: "遭逼迫、卻不被丟棄。打倒了、卻不至死亡。" },
+            { id: 25, week: 5, ref: "腓立比書 1:6", text: "我深信那在你們心裏動了善工的、必成全這工、直到耶穌基督的日子。" },
+            // W6
+            { id: 26, week: 6, ref: "加拉太書 2:20上", text: "我已經與基督同釘十字架。現在活着的、不再是我、乃是基督在我裏面活着。" },
+            { id: 27, week: 6, ref: "加拉太書 2:20下", text: "並且我如今在肉身活着、是因信神的兒子而活、他是愛我、為我捨己。" },
+            { id: 28, week: 6, ref: "提摩太後書 3:16", text: "聖經都是神所默示的、於教訓、督責、使人歸正、教導人學義、都是有益的。" },
+            { id: 29, week: 6, ref: "希伯來書 13:8", text: "耶穌基督、昨日今日一直到永遠是一樣的。" },
+            { id: 30, week: 6, ref: "腓立比書 4:19", text: "我的神必照他榮耀的豐富、在基督耶穌裏、使你們一切所需用的都充足。" },
+            // W7
+            { id: 31, week: 7, ref: "啟示錄 21:4", text: "神要擦去他們一切的眼淚。不再有死亡、也不再有悲哀、哭號、疼痛、因為以前的事都過去了。" },
+            { id: 32, week: 7, ref: "耶利米書 33:3", text: "你求告我、我就應允你、並將你所不知道、又大又難的事、指示你。" },
+            { id: 33, week: 7, ref: "詩篇 127:3", text: "兒女是耶和華所賜的產業。所懷的胎、是他所給的賞賜。" },
+            { id: 34, week: 7, ref: "以賽亞書 43:2", text: "你從水中經過、我必與你同在。你趟過江河、水必不漫過你。你從火中行過、必不被燒、火焰也不着在你身上。" },
+            { id: 35, week: 7, ref: "詩篇 119:11", text: "我將你的話藏在心裏、免得我得罪你。" },
+            // W8
+            { id: 36, week: 8, ref: "創世記 50:20", text: "從前你們的意思是要害我、但神的意思原是好的、要保全許多人的性命、成就今日的光景。" },
+            { id: 37, week: 8, ref: "出埃及記 14:14", text: "耶和華必為你們爭戰、你們只管靜默、不要作聲。" },
+            { id: 38, week: 8, ref: "以賽亞書 6:8", text: "我又聽見主的聲音說、我可以差遣誰呢、誰肯為我們去呢。我說、我在這裏、請差遣我。" },
+            { id: 39, week: 8, ref: "民數記 6:24-26", text: "願耶和華賜福給你、保護你。願耶和華使他的臉光照你、賜恩給你。願耶和華向你仰臉、賜你平安。" },
+            { id: 40, week: 8, ref: "約書亞記 24:15", text: "至於我、和我家、我們必定事奉耶和華。" },
+            // W9
+            { id: 41, week: 9, ref: "尼希米記 8:10", text: "你們不要憂愁、因靠耶和華而得的喜樂是你們的力量。" },
+            { id: 42, week: 9, ref: "約伯記 19:25", text: "我知道我的救贖主活着、末了必站立在地上。" },
+            { id: 43, week: 9, ref: "箴言 3:9-10", text: "你要以財物和一切初熟的土產尊榮耶和華、這樣、你的倉房必充滿有餘、你的酒榨有新酒盈溢。" },
+            { id: 44, week: 9, ref: "詩篇 42:1", text: "神阿、我的心切慕你、如鹿切慕溪水。" },
+            { id: 45, week: 9, ref: "箴言 15:1", text: "回答柔和、使怒消退。言語暴戾、觸動怒氣。" },
+            // W10
+            { id: 46, week: 10, ref: "申命記 8:18", text: "你要記念耶和華你的神、因為得貨財的力量是他給你的。" },
+            { id: 47, week: 10, ref: "撒母耳記上 15:22", text: "聽命勝於獻祭、順從勝於公羊的脂油。" },
+            { id: 48, week: 10, ref: "詩篇 20:7", text: "有人靠車、有人靠馬、但我們要提到耶和華我們神的名。" },
+            { id: 49, week: 10, ref: "詩篇 100:4-5", text: "當稱謝進入他的門、當讚美進入他的院。當感謝他、稱頌他的名。因為耶和華本為善、他的慈愛、存到永遠、他的信實、直到萬代。" },
+            { id: 50, week: 10, ref: "箴言 16:18", text: "驕傲在敗壞以先、狂心在跌倒之前。" }
+        ];
+
+        // ================= 2. 獨立 localStorage 狀態管理 =================
+        const STORAGE_KEY = 'bible_typing_master_v1';
+        let progressMap = JSON.parse(localStorage.getItem(STORAGE_KEY)) || {};
+
+        let currentVerse = null;
+        let hintLength = 0;
+        let isSubmitted = false;
+
+        function saveProgress() {
+            localStorage.setItem(STORAGE_KEY, JSON.stringify(progressMap));
+            updateSummaryCounters();
+        }
+
+        function getRecord(id) {
+            return progressMap[id] || { attempts: 0, bestAccuracy: 0, lastAccuracy: null, mastered: false };
+        }
+
+        // 去除所有全形/半形標點符號、空格與換行，只保留純文字
+        function stripPunctuation(str) {
+            return str.replace(/[\s\u3000、，。：；？！「」『』（）()【】\[\]—…‧·.,:;?!'"\-]/g, '');
+        }
+
+        // ================= 3. 初始化與加權抽題邏輯 =================
+        window.onload = function () {
+            updateSummaryCounters();
+            loadNextQuestion();
+        };
+
+        function updateSummaryCounters() {
+            let mastered = 0;
+            let weak = 0;
+            VERSES.forEach(v => {
+                const rec = getRecord(v.id);
+                if (rec.mastered) mastered++;
+                if (rec.attempts > 0 && rec.lastAccuracy < 100) weak++;
+            });
+            document.getElementById('mastered-count').innerText = mastered;
+            document.getElementById('weak-count').innerText = weak;
+        }
+
+        function onScopeChange() {
+            loadNextQuestion();
+        }
+
+        function loadNextQuestion(specificId = null) {
+            if (specificId !== null) {
+                currentVerse = VERSES.find(v => v.id === specificId);
+            } else {
+                const scope = document.getElementById('scope-select').value;
+                let pool = [];
+
+                if (scope === 'all') {
+                    pool = [...VERSES];
+                } else if (scope === 'weak') {
+                    pool = VERSES.filter(v => {
+                        const r = getRecord(v.id);
+                        return !r.mastered || (r.lastAccuracy !== null && r.lastAccuracy < 100);
+                    });
+                    if (pool.length === 0) {
+                        showToast("太厲害了！所有經文都已 100% 熟練，已切換為全範圍複習。", "success");
+                        pool = [...VERSES];
+                    }
+                } else {
+                    const w = parseInt(scope, 10);
+                    pool = VERSES.filter(v => v.week === w);
+                }
+
+                // 避免連續兩次抽到同一題（如果題庫大於 1 題）
+                if (pool.length > 1 && currentVerse) {
+                    pool = pool.filter(v => v.id !== currentVerse.id);
+                }
+
+                // 加權隨機抽題：錯題或未熟練題目權重更高
+                const weightedPool = [];
+                pool.forEach(v => {
+                    const rec = getRecord(v.id);
+                    let weight = 1;
+                    if (rec.attempts === 0) {
+                        weight = 3; // 沒練過的題目優先度較高
+                    } else if (rec.lastAccuracy < 100) {
+                        weight = 5; // 上次有錯字的題目出現機率最高
+                    } else if (!rec.mastered) {
+                        weight = 2;
+                    }
+                    for (let i = 0; i < weight; i++) {
+                        weightedPool.push(v);
+                    }
+                });
+
+                currentVerse = weightedPool[Math.floor(Math.random() * weightedPool.length)];
+            }
+
+            renderQuestionUI();
+        }
+
+        function renderQuestionUI() {
+            isSubmitted = false;
+            hintLength = 0;
+
+            const rec = getRecord(currentVerse.id);
+            document.getElementById('verse-week-badge').innerText = `W${currentVerse.week}`;
+            document.getElementById('verse-id-badge').innerText = `#${String(currentVerse.id).padStart(2, '0')}`;
+            document.getElementById('verse-ref-display').innerText = currentVerse.ref;
+
+            const masteryBadge = document.getElementById('verse-mastery-badge');
+            if (rec.mastered) {
+                masteryBadge.className = "px-2.5 py-1 rounded-lg text-xs font-bold bg-emerald-100 text-emerald-800";
+                masteryBadge.innerHTML = `<i class="fa-solid fa-check mr-1"></i>已熟練 (最高 ${rec.bestAccuracy}%)`;
+            } else if (rec.attempts > 0) {
+                masteryBadge.className = "px-2.5 py-1 rounded-lg text-xs font-bold bg-amber-100 text-amber-800";
+                masteryBadge.innerHTML = `<i class="fa-solid fa-fire mr-1"></i>待加強 (上次 ${rec.lastAccuracy}%)`;
+            } else {
+                masteryBadge.className = "px-2.5 py-1 rounded-lg text-xs font-bold bg-stone-100 text-slate-500";
+                masteryBadge.innerText = "尚未練習";
+            }
+
+            // 重置提示與輸入框
+            document.getElementById('hint-box').classList.add('hidden');
+            document.getElementById('btn-hint-text').innerText = "顯示首字提示";
+
+            const inputEl = document.getElementById('user-input');
+            inputEl.value = '';
+            inputEl.disabled = false;
+            updateCharCount();
+
+            document.getElementById('action-buttons').classList.remove('hidden');
+            document.getElementById('result-panel').classList.add('hidden');
+
+            // 聚焦輸入框方便直接打字
+            setTimeout(() => inputEl.focus(), 50);
+        }
+
+        function retryCurrentVerse() {
+            renderQuestionUI();
+        }
+
+        function updateCharCount() {
+            const raw = document.getElementById('user-input').value;
+            const cleanLen = stripPunctuation(raw).length;
+            document.getElementById('char-counter').innerText = `已輸入 ${cleanLen} 個純文字`;
+        }
+
+        function handleTextareaKeydown(e) {
+            if ((e.ctrlKey || e.metaKey) && e.key === 'Enter') {
+                e.preventDefault();
+                if (!isSubmitted) {
+                    submitAnswer();
+                } else {
+                    loadNextQuestion();
+                }
+            }
+        }
+
+        // ================= 4. 首字提示功能 =================
+        function toggleHint() {
+            const cleanTarget = stripPunctuation(currentVerse.text);
+            if (hintLength === 0) {
+                hintLength = Math.min(4, cleanTarget.length);
+            } else {
+                // 若已開啟則切換顯示/隱藏
+                const box = document.getElementById('hint-box');
+                if (!box.classList.contains('hidden')) {
+                    box.classList.add('hidden');
+                    document.getElementById('btn-hint-text').innerText = "顯示首字提示";
+                    return;
+                }
+            }
+            updateHintDisplay();
+        }
+
+        function expandHint() {
+            const cleanTarget = stripPunctuation(currentVerse.text);
+            hintLength = Math.min(hintLength + 4, cleanTarget.length);
+            updateHintDisplay();
+        }
+
+        function updateHintDisplay() {
+            const cleanTarget = stripPunctuation(currentVerse.text);
+            const snippet = cleanTarget.slice(0, hintLength);
+            const suffix = hintLength < cleanTarget.length ? "……" : "（已顯示全部文字）";
+
+            document.getElementById('hint-text').innerText = `「${snippet}${suffix}」`;
+            document.getElementById('hint-box').classList.remove('hidden');
+            document.getElementById('btn-hint-text').innerText = "隱藏提示";
+
+            const moreBtn = document.getElementById('btn-more-hint');
+            if (hintLength >= cleanTarget.length) {
+                moreBtn.classList.add('hidden');
+            } else {
+                moreBtn.classList.remove('hidden');
+            }
+        }
+
+        // ================= 5. LCS 逐字比對演算法與批改邏輯 =================
+        function computeLCSDiff(userStr, targetStr) {
+            const uChars = Array.from(userStr);
+            const tChars = Array.from(targetStr);
+            const m = uChars.length;
+            const n = tChars.length;
+
+            // 建立 DP 表格計算最長共同子序列 (LCS)
+            const dp = Array.from({ length: m + 1 }, () => new Array(n + 1).fill(0));
+            for (let i = 1; i <= m; i++) {
+                for (let j = 1; j <= n; j++) {
+                    if (uChars[i - 1] === tChars[j - 1]) {
+                        dp[i][j] = dp[i - 1][j - 1] + 1;
+                    } else {
+                        dp[i][j] = Math.max(dp[i - 1][j], dp[i][j - 1]);
+                    }
+                }
+            }
+
+            // 回溯還原每個字元的狀態：match (答對), extra (打錯或多字), missing (漏字)
+            const ops = [];
+            let i = m, j = n;
+            let matchedCount = 0;
+
+            while (i > 0 || j > 0) {
+                if (i > 0 && j > 0 && uChars[i - 1] === tChars[j - 1]) {
+                    ops.push({ type: 'match', char: tChars[j - 1] });
+                    matchedCount++;
+                    i--;
+                    j--;
+                } else if (j > 0 && (i === 0 || dp[i][j - 1] >= dp[i - 1][j])) {
+                    ops.push({ type: 'missing', char: tChars[j - 1] });
+                    j--;
+                } else {
+                    ops.push({ type: 'extra', char: uChars[i - 1] });
+                    i--;
+                }
+            }
+
+            ops.reverse();
+
+            // 計算準確率：以正確經文字數與使用者多打字數為分母，避免亂打一長串灌水
+            const denominator = Math.max(n, m);
+            const accuracy = denominator === 0 ? 0 : Math.round((matchedCount / denominator) * 100);
+
+            return { ops, matchedCount, accuracy };
+        }
+
+        function submitAnswer() {
+            const rawInput = document.getElementById('user-input').value;
+            const cleanUser = stripPunctuation(rawInput);
+
+            if (cleanUser.length === 0) {
+                showToast("請先輸入經文內容，或點擊「跳過 / 看解答」", "warning");
+                document.getElementById('user-input').focus();
+                return;
+            }
+
+            evaluateSubmission(cleanUser, false);
+        }
+
+        function skipAndReveal() {
+            const cleanUser = stripPunctuation(document.getElementById('user-input').value);
+            evaluateSubmission(cleanUser, true);
+        }
+
+        function evaluateSubmission(cleanUser, isSkipped) {
+            isSubmitted = true;
+            const inputEl = document.getElementById('user-input');
+            inputEl.disabled = true;
+            document.getElementById('action-buttons').classList.add('hidden');
+            document.getElementById('hint-box').classList.add('hidden');
+
+            const cleanTarget = stripPunctuation(currentVerse.text);
+            const { ops, accuracy } = computeLCSDiff(cleanUser, cleanTarget);
+            const finalAccuracy = isSkipped && cleanUser.length === 0 ? 0 : accuracy;
+            const isPerfect = !isSkipped && cleanUser === cleanTarget;
+
+            // 更新 localStorage 紀錄
+            const rec = getRecord(currentVerse.id);
+            rec.attempts += 1;
+            rec.lastAccuracy = finalAccuracy;
+            if (finalAccuracy > rec.bestAccuracy) {
+                rec.bestAccuracy = finalAccuracy;
+            }
+            if (isPerfect) {
+                rec.mastered = true;
+            } else {
+                // 若有答錯則標記為需複習
+                rec.mastered = false;
+            }
+            progressMap[currentVerse.id] = rec;
+            saveProgress();
+
+            // 渲染成績橫幅
+            const banner = document.getElementById('result-banner');
+            const iconBox = document.getElementById('result-icon');
+            const titleEl = document.getElementById('result-title');
+            const subEl = document.getElementById('result-subtitle');
+            const accEl = document.getElementById('result-accuracy');
+            const diffContainer = document.getElementById('diff-container');
+
+            accEl.innerText = `${finalAccuracy}%`;
+
+            if (isPerfect) {
+                banner.className = "p-4 sm:p-5 rounded-2xl border border-emerald-200 bg-emerald-50 text-emerald-900 flex flex-col sm:flex-row sm:items-center justify-between gap-3";
+                iconBox.className = "w-11 h-11 rounded-2xl bg-emerald-500 text-white flex items-center justify-center text-xl shrink-0 shadow-sm";
+                iconBox.innerHTML = '<i class="fa-solid fa-trophy"></i>';
+                titleEl.innerText = "太棒了！一字不漏完全正確！";
+                subEl.innerText = "這句經文已經牢牢記在心裡了，繼續挑戰下一題吧！";
+                diffContainer.classList.add('hidden');
+            } else {
+                banner.className = isSkipped
+                    ? "p-4 sm:p-5 rounded-2xl border border-slate-200 bg-slate-100 text-slate-800 flex flex-col sm:flex-row sm:items-center justify-between gap-3"
+                    : "p-4 sm:p-5 rounded-2xl border border-amber-200 bg-amber-50 text-amber-950 flex flex-col sm:flex-row sm:items-center justify-between gap-3";
+                iconBox.className = isSkipped
+                    ? "w-11 h-11 rounded-2xl bg-slate-500 text-white flex items-center justify-center text-xl shrink-0"
+                    : "w-11 h-11 rounded-2xl bg-amber-500 text-white flex items-center justify-center text-xl shrink-0";
+                iconBox.innerHTML = isSkipped ? '<i class="fa-solid fa-book-open"></i>' : '<i class="fa-solid fa-pen-to-square"></i>';
+                titleEl.innerText = isSkipped ? "已顯示完整經文解答" : "差一點點！看看哪幾個字需要修正：";
+                subEl.innerText = "已自動將此題加入「錯題加強模式」，之後會提高出現頻率。";
+                diffContainer.classList.remove('hidden');
+
+                // 產生逐字批改 HTML
+                const diffHtml = ops.map(op => {
+                    if (op.type === 'match') {
+                        return `<span class="text-emerald-700 bg-emerald-50/80 px-0.5 rounded">${escapeHtml(op.char)}</span>`;
+                    } else if (op.type === 'extra') {
+                        return `<span class="text-rose-600 bg-rose-100 line-through decoration-2 px-1 mx-0.5 rounded font-bold" title="打錯或多打的字">${escapeHtml(op.char)}</span>`;
+                    } else {
+                        return `<span class="text-amber-950 bg-amber-200 border-b-2 border-amber-500 px-1 mx-0.5 rounded font-bold" title="漏掉的字">${escapeHtml(op.char)}</span>`;
+                    }
+                }).join('');
+
+                document.getElementById('diff-output').innerHTML = diffHtml;
+            }
+
+            document.getElementById('standard-ref').innerText = `${currentVerse.ref} (W${currentVerse.week})`;
+            document.getElementById('standard-verse-text').innerText = currentVerse.text;
+            document.getElementById('result-panel').classList.remove('hidden');
+        }
+
+        function escapeHtml(text) {
+            const div = document.createElement('div');
+            div.innerText = text;
+            return div.innerHTML;
+        }
+
+        // ================= 6. 學習進度總覽與重置視窗 =================
+        function openStatsModal() {
+            const listEl = document.getElementById('stats-list');
+            listEl.innerHTML = '';
+
+            VERSES.forEach(v => {
+                const rec = getRecord(v.id);
+                let statusBadge = '<span class="px-2 py-0.5 rounded text-[11px] font-bold bg-stone-100 text-slate-500">未練習</span>';
+                if (rec.mastered) {
+                    statusBadge = `<span class="px-2 py-0.5 rounded text-[11px] font-bold bg-emerald-100 text-emerald-800">熟練 ${rec.bestAccuracy}%</span>`;
+                } else if (rec.attempts > 0) {
+                    statusBadge = `<span class="px-2 py-0.5 rounded text-[11px] font-bold bg-amber-100 text-amber-800">上次 ${rec.lastAccuracy}%</span>`;
+                }
+
+                const item = document.createElement('div');
+                item.className = "p-3 rounded-2xl border border-stone-200 hover:border-indigo-400 hover:bg-indigo-50/30 transition cursor-pointer flex items-center justify-between gap-3";
+                item.onclick = () => {
+                    closeStatsModal();
+                    loadNextQuestion(v.id);
+                };
+                item.innerHTML = `
+                    <div class="min-w-0">
+                        <div class="flex items-center space-x-2">
+                            <span class="text-[11px] font-extrabold px-1.5 py-0.5 rounded bg-indigo-950 text-white">W${v.week}</span>
+                            <span class="font-bold text-sm text-slate-900">${v.ref}</span>
+                        </div>
+                        <p class="text-xs text-slate-500 truncate mt-1">${v.text}</p>
+                    </div>
+                    <div class="shrink-0 flex items-center space-x-2">
+                        ${statusBadge}
+                        <i class="fa-solid fa-chevron-right text-xs text-slate-400"></i>
+                    </div>
+                `;
+                listEl.appendChild(item);
+            });
+
+            document.getElementById('stats-modal').classList.remove('hidden');
+        }
+
+        function closeStatsModal() {
+            document.getElementById('stats-modal').classList.add('hidden');
+        }
+
+        function openResetModal() {
+            document.getElementById('reset-modal').classList.remove('hidden');
+        }
+
+        function closeResetModal() {
+            document.getElementById('reset-modal').classList.add('hidden');
+        }
+
+        function confirmResetProgress() {
+            progressMap = {};
+            saveProgress();
+            closeResetModal();
+            renderQuestionUI();
+            showToast("已清空所有打字學習紀錄！", "success");
+        }
+
+        function showToast(msg, type = 'info') {
+            const toast = document.getElementById('toast');
+            const icon = document.getElementById('toast-icon');
+            document.getElementById('toast-text').innerText = msg;
+
+            if (type === 'success') {
+                icon.className = "fa-solid fa-circle-check text-emerald-400";
+            } else if (type === 'warning') {
+                icon.className = "fa-solid fa-circle-exclamation text-amber-400";
+            } else {
+                icon.className = "fa-solid fa-circle-info text-indigo-400";
+            }
+
+            toast.classList.remove('translate-y-20', 'opacity-0');
+            setTimeout(() => {
+                toast.classList.add('translate-y-20', 'opacity-0');
+            }, 3000);
+        }
+    </script>
+</body>
+</html>
